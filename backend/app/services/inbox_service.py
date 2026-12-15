@@ -2,8 +2,11 @@ from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.models.inbox_item import InboxItem
+from app.models.task import Task
 from app.schemas.dashboard import InboxMetrics
-from app.schemas.inbox import InboxItemCreate, InboxItemUpdate
+from app.schemas.inbox import InboxItemCreate, InboxItemUpdate, InboxPromoteToTask
+from app.schemas.task import TaskCreate
+from app.services import task_service
 
 
 def list_inbox_items(
@@ -65,6 +68,31 @@ def delete_inbox_item(db: Session, item: InboxItem) -> None:
     """Permanently delete an inbox item."""
     db.delete(item)
     db.commit()
+
+
+def promote_inbox_item_to_task(
+    db: Session, item: InboxItem, payload: InboxPromoteToTask
+) -> tuple[Task, InboxItem]:
+    """Convert an inbox item into a structured Task and optionally archive the inbox entry."""
+    task = task_service.create_task(
+        db,
+        TaskCreate(
+            title=item.content[:240],
+            description=item.content if len(item.content) > 240 else None,
+            priority=payload.priority,
+            due_date=payload.due_date,
+            project_id=payload.project_id,
+            status="done" if item.is_done else "todo",
+        ),
+    )
+
+    if payload.archive_inbox_item:
+        item.is_archived = True
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+
+    return task, item
 
 
 def get_inbox_metrics(db: Session) -> InboxMetrics:

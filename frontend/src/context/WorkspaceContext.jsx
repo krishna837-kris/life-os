@@ -1,5 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { fetchApiHealth, fetchDbHealth, fetchSettings, listInboxItems } from "../services/lifeos";
+import {
+  fetchApiHealth,
+  fetchDbHealth,
+  fetchSettings,
+  listInboxItems,
+  listTasks,
+} from "../services/lifeos";
 
 const WorkspaceContext = createContext(null);
 
@@ -14,18 +20,21 @@ const DEFAULT_SETTINGS = {
 export function WorkspaceProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [activeInboxCount, setActiveInboxCount] = useState(0);
+  const [openTasksCount, setOpenTasksCount] = useState(0);
   const [systemHealth, setSystemHealth] = useState({
     api: "loading",
     db: "loading",
   });
 
   const refreshShell = useCallback(async () => {
-    const [apiResult, dbResult, settingsResult, inboxResult] = await Promise.allSettled([
-      fetchApiHealth(),
-      fetchDbHealth(),
-      fetchSettings(),
-      listInboxItems({ archived: false }),
-    ]);
+    const [apiResult, dbResult, settingsResult, inboxResult, tasksResult] =
+      await Promise.allSettled([
+        fetchApiHealth(),
+        fetchDbHealth(),
+        fetchSettings(),
+        listInboxItems({ archived: false }),
+        listTasks({ status: "open" }),
+      ]);
 
     setSystemHealth({
       api: apiResult.status === "fulfilled" ? "ok" : "error",
@@ -38,6 +47,10 @@ export function WorkspaceProvider({ children }) {
 
     if (inboxResult.status === "fulfilled") {
       setActiveInboxCount(inboxResult.value.length);
+    }
+
+    if (tasksResult.status === "fulfilled") {
+      setOpenTasksCount(tasksResult.value.length);
     }
   }, []);
 
@@ -52,6 +65,8 @@ export function WorkspaceProvider({ children }) {
         setSettings,
         activeInboxCount,
         setActiveInboxCount,
+        openTasksCount,
+        setOpenTasksCount,
         systemHealth,
         refreshShell,
       }}

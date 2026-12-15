@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
+  Calendar,
   Check,
   CheckCircle2,
+  CheckSquare,
   Pin,
   Plus,
   RefreshCw,
@@ -17,7 +19,9 @@ import { useWorkspace } from "../context/WorkspaceContext";
 import {
   createInboxItem,
   fetchDashboard,
+  getLocalIsoDate,
   updateInboxItem,
+  updateTask,
   upsertTodayCheckin,
 } from "../services/lifeos";
 
@@ -27,6 +31,13 @@ const CATEGORY_BADGES = {
   task: "indigo",
   idea: "warning",
   note: "neutral",
+};
+
+const PRIORITY_BADGES = {
+  urgent: "danger",
+  high: "warning",
+  medium: "indigo",
+  low: "neutral",
 };
 
 function getGreeting() {
@@ -47,12 +58,12 @@ function formatTodayLabel() {
 
 export default function DashboardPage() {
   const { settings, systemHealth, refreshShell } = useWorkspace();
+  const todayIso = getLocalIsoDate();
 
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Today's check-in form state
   const [topPriority, setTopPriority] = useState("");
   const [priorityCompleted, setPriorityCompleted] = useState(false);
   const [energyLevel, setEnergyLevel] = useState(null);
@@ -61,7 +72,6 @@ export default function DashboardPage() {
   const [savingCheckin, setSavingCheckin] = useState(false);
   const [checkinSaved, setCheckinSaved] = useState(false);
 
-  // Quick capture form state
   const [captureContent, setCaptureContent] = useState("");
   const [captureCategory, setCaptureCategory] = useState("note");
   const [capturing, setCapturing] = useState(false);
@@ -104,14 +114,7 @@ export default function DashboardPage() {
         mood: mood || null,
         reflection,
       });
-      setOverview((prev) =>
-        prev
-          ? {
-              ...prev,
-              today_checkin: updated,
-            }
-          : prev
-      );
+      setOverview((prev) => (prev ? { ...prev, today_checkin: updated } : prev));
       setCheckinSaved(true);
       setTimeout(() => setCheckinSaved(false), 2500);
       await loadDashboard();
@@ -176,6 +179,15 @@ export default function DashboardPage() {
     }
   };
 
+  const handleToggleTaskDone = async (task) => {
+    try {
+      await updateTask(task.id, { status: task.status === "done" ? "todo" : "done" });
+      await Promise.all([loadDashboard(), refreshShell()]);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message || "Failed to update task.");
+    }
+  };
+
   const displayName = overview?.settings?.display_name || settings.display_name;
   const intentionPrompt =
     overview?.settings?.daily_intention_prompt || settings.daily_intention_prompt;
@@ -185,13 +197,20 @@ export default function DashboardPage() {
     pinned_count: 0,
     archived_count: 0,
   };
+  const taskMetrics = overview?.task_metrics || {
+    total_open: 0,
+    in_progress: 0,
+    due_today: 0,
+    overdue: 0,
+    completed_total: 0,
+  };
   const recentItems = overview?.recent_inbox_items || [];
+  const upcomingTasks = overview?.upcoming_tasks || [];
   const modules = overview?.modules || [];
   const systemOk = systemHealth.api === "ok" && systemHealth.db === "ok";
 
   return (
     <div className="space-y-6">
-      {/* Greeting Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <p className="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
@@ -202,7 +221,7 @@ export default function DashboardPage() {
             {displayName ? `, ${displayName}` : ""}
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Your daily LifeOS command center for focus, quick captures, and module progress.
+            Your daily LifeOS command center for focus, tasks, habits, and quick captures.
           </p>
         </div>
 
@@ -219,7 +238,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Error banner */}
       {error && (
         <div className="rounded-xl border border-[var(--accent-danger)]/30 bg-[var(--accent-danger)]/5 px-4 py-3 flex items-start gap-2.5 text-sm text-[var(--accent-danger)]">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
@@ -240,16 +258,25 @@ export default function DashboardPage() {
           }
           hint={topPriority.trim() ? topPriority : "Set your top priority below"}
         />
-        <MetricCard
-          label="Quick Inbox"
-          value={`${inboxMetrics.active_total}`}
-          hint={`${inboxMetrics.open_tasks} open tasks · ${inboxMetrics.pinned_count} pinned`}
-        />
-        <MetricCard
-          label="7-Day Check-ins"
-          value={`${overview?.recent_checkins_count ?? 0} / 7`}
-          hint="Daily reflections logged"
-        />
+        <Link to="/tasks" className="block">
+          <MetricCard
+            label="Open Tasks"
+            value={`${taskMetrics.total_open}`}
+            hint={
+              taskMetrics.overdue > 0
+                ? `${taskMetrics.overdue} overdue · ${taskMetrics.due_today} due today`
+                : `${taskMetrics.due_today} due today · ${taskMetrics.in_progress} active`
+            }
+            accent={taskMetrics.overdue > 0 ? "warning" : null}
+          />
+        </Link>
+        <Link to="/inbox" className="block">
+          <MetricCard
+            label="Quick Inbox"
+            value={`${inboxMetrics.active_total}`}
+            hint={`${inboxMetrics.open_tasks} open tasks · ${inboxMetrics.pinned_count} pinned`}
+          />
+        </Link>
         <Link to="/system" className="block">
           <MetricCard
             label="System Health"
@@ -281,7 +308,6 @@ export default function DashboardPage() {
           </div>
 
           <form onSubmit={handleSaveCheckin} className="space-y-4">
-            {/* Top priority */}
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
                 Top Priority
@@ -312,7 +338,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Energy + Mood */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
@@ -359,7 +384,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Reflection */}
             <div>
               <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5">
                 Quick Reflection / Notes
@@ -493,6 +517,76 @@ export default function DashboardPage() {
           </div>
         </Card>
       </div>
+
+      {/* Priority Tasks */}
+      <Card>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <CheckSquare className="w-4 h-4 text-[var(--accent-primary)]" />
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">Priority Tasks</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Next open tasks sorted by priority and due date.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/tasks"
+            className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+          >
+            <span>Open Tasks</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {upcomingTasks.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+            No open tasks yet.{" "}
+            <Link to="/tasks" className="text-[var(--accent-primary)] hover:underline">
+              Create your first task
+            </Link>{" "}
+            or promote one from Quick Inbox.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {upcomingTasks.map((task) => {
+              const isOverdue = task.due_date && task.due_date < todayIso;
+              const isDueToday = task.due_date && task.due_date === todayIso;
+              return (
+                <div
+                  key={task.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTaskDone(task)}
+                      aria-label="Complete task"
+                      className="w-4 h-4 rounded border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+                    />
+                    <span className="text-sm font-medium truncate">{task.title}</span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {task.project && <Badge variant="neutral">{task.project.name}</Badge>}
+                    <Badge variant={PRIORITY_BADGES[task.priority] || "neutral"}>
+                      {task.priority}
+                    </Badge>
+                    {task.due_date && (
+                      <Badge
+                        variant={isOverdue ? "danger" : isDueToday ? "warning" : "neutral"}
+                      >
+                        <Calendar className="w-3 h-3" />
+                        <span>{isDueToday ? "Today" : task.due_date}</span>
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
 
       {/* LifeOS Modules Grid */}
       <div>

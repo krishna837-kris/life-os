@@ -4,8 +4,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.inbox import InboxCategory, InboxItemCreate, InboxItemRead, InboxItemUpdate
+from app.schemas.inbox import (
+    InboxCategory,
+    InboxItemCreate,
+    InboxItemRead,
+    InboxItemUpdate,
+    InboxPromoteResponse,
+    InboxPromoteToTask,
+)
 from app.services import inbox_service
+from app.services.task_service import ProjectNotFoundError
 
 router = APIRouter(prefix="/inbox", tags=["Quick Inbox"])
 
@@ -48,6 +56,31 @@ def update_item(
             detail=f"Inbox item {item_id} not found",
         )
     return inbox_service.update_inbox_item(db, item, payload)
+
+
+@router.post("/{item_id}/promote", response_model=InboxPromoteResponse)
+def promote_item_to_task(
+    item_id: int,
+    payload: InboxPromoteToTask | None = None,
+    db: Session = Depends(get_db),
+):
+    """Promote an inbox item into a structured Task and optionally archive the inbox entry."""
+    item = inbox_service.get_inbox_item(db, item_id)
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Inbox item {item_id} not found",
+        )
+    try:
+        task, updated_item = inbox_service.promote_inbox_item_to_task(
+            db, item, payload or InboxPromoteToTask()
+        )
+    except ProjectNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    return InboxPromoteResponse(task=task, inbox_item=updated_item)
 
 
 @router.delete("/{item_id}", status_code=status.HTTP_204_NO_CONTENT)

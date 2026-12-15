@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.schemas.dashboard import DashboardOverview, ModuleCardSummary
 from app.schemas.inbox import InboxItemRead
 from app.schemas.settings import WorkspaceSettingsRead
+from app.schemas.task import TaskRead
 from app.services.daily_service import (
     count_recent_checkins,
     get_checkin_for_date,
@@ -12,6 +13,7 @@ from app.services.daily_service import (
 )
 from app.services.inbox_service import get_inbox_metrics, list_inbox_items
 from app.services.settings_service import get_or_create_settings
+from app.services.task_service import get_task_metrics, list_upcoming_tasks
 
 
 def get_dashboard_overview(
@@ -24,6 +26,8 @@ def get_dashboard_overview(
     recent_checkins_count = count_recent_checkins(db, today, days=7)
     inbox_metrics = get_inbox_metrics(db)
     recent_items = list_inbox_items(db, archived=False, limit=6)
+    task_metrics = get_task_metrics(db, today)
+    upcoming_tasks = list_upcoming_tasks(db, limit=5)
 
     modules = [
         ModuleCardSummary(
@@ -38,9 +42,9 @@ def get_dashboard_overview(
             id="tasks",
             name="Tasks & Projects",
             description="Structured to-dos, priorities, due dates, and project grouping.",
-            route="/modules/tasks",
-            status="planned",
-            count_label="Next up",
+            route="/tasks",
+            status="active",
+            count_label=f"{task_metrics.total_open} open",
         ),
         ModuleCardSummary(
             id="habits",
@@ -74,5 +78,7 @@ def get_dashboard_overview(
         recent_checkins_count=recent_checkins_count,
         inbox_metrics=inbox_metrics,
         recent_inbox_items=[InboxItemRead.model_validate(item) for item in recent_items],
+        task_metrics=task_metrics,
+        upcoming_tasks=[TaskRead.model_validate(t) for t in upcoming_tasks],
         modules=modules,
     )

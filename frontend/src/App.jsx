@@ -6,6 +6,7 @@ import InboxPage from "./pages/InboxPage";
 import ModulePreviewPage from "./pages/ModulePreviewPage";
 import SettingsPage from "./pages/SettingsPage";
 import SystemPage from "./pages/SystemPage";
+import TasksPage from "./pages/TasksPage";
 
 export default function App() {
   return (
@@ -14,6 +15,8 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="inbox" element={<InboxPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="modules/tasks" element={<Navigate to="/tasks" replace />} />
           <Route path="modules/:moduleId" element={<ModulePreviewPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="system" element={<SystemPage />} />

@@ -20,11 +20,11 @@ import { Button } from "../ui/Button";
 
 const WORKSPACE_NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/inbox", label: "Quick Inbox", icon: Inbox, showCount: true },
+  { to: "/inbox", label: "Quick Inbox", icon: Inbox, countKey: "inbox" },
+  { to: "/tasks", label: "Tasks & Projects", icon: CheckSquare, countKey: "tasks" },
 ];
 
 const MODULE_NAV = [
-  { to: "/modules/tasks", label: "Tasks & Projects", icon: CheckSquare },
   { to: "/modules/habits", label: "Habits & Routines", icon: Flame },
   { to: "/modules/goals", label: "Goals & Milestones", icon: Target },
   { to: "/modules/journal", label: "Journal & Notes", icon: BookOpen },
@@ -37,7 +37,12 @@ const SYSTEM_NAV = [
 
 export function AppShell() {
   const { theme, toggleTheme } = useTheme();
-  const { settings, activeInboxCount, systemHealth } = useWorkspace();
+  const {
+    settings,
+    activeInboxCount,
+    openTasksCount,
+    systemHealth,
+  } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const title = settings.workspace_title || "LifeOS";
@@ -47,9 +52,14 @@ export function AppShell() {
 
   const closeMobile = () => setMobileMenuOpen(false);
 
+  const getNavCount = (countKey) => {
+    if (countKey === "inbox" && activeInboxCount > 0) return String(activeInboxCount);
+    if (countKey === "tasks" && openTasksCount > 0) return String(openTasksCount);
+    return null;
+  };
+
   return (
     <div className="min-h-screen flex bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Mobile backdrop */}
       {mobileMenuOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -58,13 +68,11 @@ export function AppShell() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-[var(--bg-sidebar)] border-r border-[var(--border-subtle)] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Brand header */}
         <div className="h-14 px-4 border-b border-[var(--border-subtle)] flex items-center justify-between">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded-md bg-[var(--accent-primary)] text-white flex items-center justify-center text-xs font-semibold shrink-0">
@@ -88,7 +96,6 @@ export function AppShell() {
           </button>
         </div>
 
-        {/* Navigation groups */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           <NavSection title="Workspace">
             {WORKSPACE_NAV.map((item) => (
@@ -98,13 +105,13 @@ export function AppShell() {
                 end={item.end}
                 icon={item.icon}
                 label={item.label}
-                badge={item.showCount && activeInboxCount > 0 ? String(activeInboxCount) : null}
+                badge={getNavCount(item.countKey)}
                 onClick={closeMobile}
               />
             ))}
           </NavSection>
 
-          <NavSection title="Life Modules">
+          <NavSection title="Modules">
             {MODULE_NAV.map((item) => (
               <SidebarLink
                 key={item.to}
@@ -139,7 +146,6 @@ export function AppShell() {
           </NavSection>
         </nav>
 
-        {/* Footer controls */}
         <div className="p-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
           <div className="text-xs text-[var(--text-muted)] truncate pl-1">
             {settings.display_name ? settings.display_name : "Local Workspace"}
@@ -165,9 +171,7 @@ export function AppShell() {
         </div>
       </aside>
 
-      {/* Main area */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Mobile top header */}
         <header className="h-14 px-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between lg:hidden">
           <button
             type="button"
@@ -208,7 +212,16 @@ function NavSection({ title, children }) {
   );
 }
 
-function SidebarLink({ to, end = false, icon: Icon, label, badge = null, subtleBadge = null, healthDot = null, onClick }) {
+function SidebarLink({
+  to,
+  end = false,
+  icon: Icon,
+  label,
+  badge = null,
+  subtleBadge = null,
+  healthDot = null,
+  onClick,
+}) {
   return (
     <NavLink
       to={to}

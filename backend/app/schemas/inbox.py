@@ -1,7 +1,9 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.schemas.task import TaskPriority, TaskRead
 
 InboxCategory = Literal["task", "idea", "note"]
 
@@ -57,3 +59,19 @@ class InboxItemRead(BaseModel):
     is_archived: bool
     created_at: datetime
     updated_at: datetime
+
+
+class InboxPromoteToTask(BaseModel):
+    """Optional overrides when promoting a Quick Inbox item into a Task."""
+
+    project_id: int | None = None
+    priority: TaskPriority = "medium"
+    due_date: date | None = None
+    archive_inbox_item: bool = True
+
+
+class InboxPromoteResponse(BaseModel):
+    """Result of promoting a Quick Inbox item into a structured Task."""
+
+    task: TaskRead
+    inbox_item: InboxItemRead

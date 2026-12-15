@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from app.schemas.daily import DailyCheckinRead
 from app.schemas.inbox import InboxItemRead
 from app.schemas.settings import WorkspaceSettingsRead
+from app.schemas.task import TaskRead
 
 
 class ModuleCardSummary(BaseModel):
@@ -25,6 +26,16 @@ class InboxMetrics(BaseModel):
     archived_count: int
 
 
+class TaskMetrics(BaseModel):
+    """Aggregate counts for structured tasks."""
+
+    total_open: int
+    in_progress: int
+    due_today: int
+    overdue: int
+    completed_total: int
+
+
 class DashboardOverview(BaseModel):
     """Unified payload powering the LifeOS Dashboard Overview page."""
 
@@ -33,4 +44,6 @@ class DashboardOverview(BaseModel):
     recent_checkins_count: int
     inbox_metrics: InboxMetrics
     recent_inbox_items: list[InboxItemRead]
+    task_metrics: TaskMetrics
+    upcoming_tasks: list[TaskRead]
     modules: list[ModuleCardSummary]

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Archive,
   ArchiveRestore,
+  ArrowUpRight,
   Check,
   Pencil,
   Pin,
@@ -18,6 +20,7 @@ import {
   createInboxItem,
   deleteInboxItem,
   listInboxItems,
+  promoteInboxItemToTask,
   updateInboxItem,
 } from "../services/lifeos";
 
@@ -43,6 +46,7 @@ export default function InboxPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notice, setNotice] = useState(null);
 
   const [newContent, setNewContent] = useState("");
   const [newCategory, setNewCategory] = useState("note");
@@ -106,6 +110,21 @@ export default function InboxPage() {
     }
   };
 
+  const handlePromote = async (item) => {
+    setError(null);
+    setNotice(null);
+    try {
+      const result = await promoteInboxItemToTask(item.id, {
+        priority: "medium",
+        archive_inbox_item: true,
+      });
+      setNotice(`Promoted "${result.task.title}" to Tasks.`);
+      await Promise.all([loadItems(), refreshShell()]);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message || "Failed to promote item.");
+    }
+  };
+
   const handleDelete = async (itemId) => {
     try {
       await deleteInboxItem(itemId);
@@ -133,11 +152,10 @@ export default function InboxPage() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Quick Inbox</h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1">
-          Capture, pin, triage, and archive tasks, ideas, and fleeting notes.
+          Capture, pin, triage, or promote items directly into Tasks &amp; Projects.
         </p>
       </div>
 
-      {/* Create card */}
       <Card>
         <form onSubmit={handleCreate} className="space-y-3">
           <div className="flex flex-col sm:flex-row gap-2">
@@ -175,7 +193,6 @@ export default function InboxPage() {
         </form>
       </Card>
 
-      {/* Filters and search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {FILTER_TABS.map((tab) => (
@@ -206,13 +223,21 @@ export default function InboxPage() {
         </div>
       </div>
 
+      {notice && (
+        <div className="rounded-xl border border-[var(--accent-success)]/30 bg-[var(--accent-success)]/5 px-4 py-3 text-sm text-[var(--accent-success)] flex items-center justify-between gap-3">
+          <span>{notice}</span>
+          <Link to="/tasks" className="text-xs font-medium underline shrink-0">
+            View Tasks
+          </Link>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-xl border border-[var(--accent-danger)]/30 bg-[var(--accent-danger)]/5 px-4 py-3 text-sm text-[var(--accent-danger)]">
           {error}
         </div>
       )}
 
-      {/* Items list */}
       <div className="space-y-2.5">
         {loading ? (
           <Card className="text-sm text-[var(--text-muted)]">Loading inbox items...</Card>
@@ -288,6 +313,17 @@ export default function InboxPage() {
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    {!item.is_archived && (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        onClick={() => handlePromote(item)}
+                        title="Promote to Tasks & archive from Inbox"
+                      >
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Move to Tasks</span>
+                      </Button>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleUpdate(item.id, { is_pinned: !item.is_pinned })}
