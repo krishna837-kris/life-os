@@ -6,6 +6,7 @@ import {
   Pencil,
   Plus,
   Search,
+  Target,
   Trash2,
   X,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import {
   deleteProject,
   deleteTask,
   getLocalIsoDate,
+  listGoals,
   listProjects,
   listTasks,
   updateTask,
@@ -59,6 +61,7 @@ export default function TasksPage() {
   const todayIso = getLocalIsoDate();
 
   const [projects, setProjects] = useState([]);
+  const [goals, setGoals] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -68,6 +71,7 @@ export default function TasksPage() {
   const [statusFilter, setStatusFilter] = useState("open");
   const [dueFilter, setDueFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
+  const [goalFilter, setGoalFilter] = useState("all");
   const [search, setSearch] = useState("");
 
   // New project inline form
@@ -82,6 +86,7 @@ export default function TasksPage() {
   const [newPriority, setNewPriority] = useState("medium");
   const [newDueDate, setNewDueDate] = useState("");
   const [newProjectId, setNewProjectId] = useState("");
+  const [newGoalId, setNewGoalId] = useState("");
   const [showDescriptionInput, setShowDescriptionInput] = useState(false);
   const [creatingTask, setCreatingTask] = useState(false);
 
@@ -93,30 +98,34 @@ export default function TasksPage() {
   const [editPriority, setEditPriority] = useState("medium");
   const [editDueDate, setEditDueDate] = useState("");
   const [editProjectId, setEditProjectId] = useState("");
+  const [editGoalId, setEditGoalId] = useState("");
 
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [projectList, taskList] = await Promise.all([
+      const [projectList, goalList, taskList] = await Promise.all([
         listProjects(),
+        listGoals({ includeArchived: false }),
         listTasks({
           status: statusFilter,
           priority: priorityFilter,
           projectId: typeof selectedScope === "number" ? selectedScope : null,
+          goalId: goalFilter !== "all" ? Number(goalFilter) : null,
           unassigned: selectedScope === "unassigned",
           dueFilter,
           search,
         }),
       ]);
       setProjects(projectList);
+      setGoals(goalList);
       setTasks(taskList);
     } catch (err) {
       setError(err.response?.data?.detail || err.message || "Failed to load tasks.");
     } finally {
       setLoading(false);
     }
-  }, [dueFilter, priorityFilter, search, selectedScope, statusFilter]);
+  }, [dueFilter, goalFilter, priorityFilter, search, selectedScope, statusFilter]);
 
   useEffect(() => {
     loadData();
@@ -176,6 +185,7 @@ export default function TasksPage() {
         priority: newPriority,
         due_date: newDueDate || null,
         project_id: newProjectId ? Number(newProjectId) : null,
+        goal_id: newGoalId ? Number(newGoalId) : null,
       });
       setNewTitle("");
       setNewDescription("");
@@ -216,6 +226,7 @@ export default function TasksPage() {
     setEditPriority(task.priority);
     setEditDueDate(task.due_date || "");
     setEditProjectId(task.project_id ? String(task.project_id) : "");
+    setEditGoalId(task.goal_id ? String(task.goal_id) : "");
   };
 
   const saveEdit = async (taskId) => {
@@ -229,6 +240,7 @@ export default function TasksPage() {
         priority: editPriority,
         due_date: editDueDate || null,
         project_id: editProjectId ? Number(editProjectId) : null,
+        goal_id: editGoalId ? Number(editGoalId) : null,
       });
       setEditingId(null);
       await Promise.all([loadData(), refreshShell()]);
@@ -403,6 +415,19 @@ export default function TasksPage() {
                 </select>
 
                 <select
+                  value={newGoalId}
+                  onChange={(e) => setNewGoalId(e.target.value)}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
+                >
+                  <option value="">No Goal</option>
+                  {goals.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title}
+                    </option>
+                  ))}
+                </select>
+
+                <select
                   value={newPriority}
                   onChange={(e) => setNewPriority(e.target.value)}
                   className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs"
@@ -490,9 +515,22 @@ export default function TasksPage() {
               ))}
 
               <select
+                value={goalFilter}
+                onChange={(e) => setGoalFilter(e.target.value)}
+                className="ml-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
+              >
+                <option value="all">All Goals</option>
+                {goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="ml-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs"
               >
                 <option value="all">All Priorities</option>
                 <option value="urgent">Urgent</option>
@@ -567,6 +605,18 @@ export default function TasksPage() {
                               </option>
                             ))}
                           </select>
+                          <select
+                            value={editGoalId}
+                            onChange={(e) => setEditGoalId(e.target.value)}
+                            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs"
+                          >
+                            <option value="">No Goal</option>
+                            {goals.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.title}
+                              </option>
+                            ))}
+                          </select>
                           <input
                             type="date"
                             value={editDueDate}
@@ -638,6 +688,13 @@ export default function TasksPage() {
                                   }`}
                                 />
                                 <span>{task.project.name}</span>
+                              </Badge>
+                            )}
+
+                            {task.goal && (
+                              <Badge variant="indigo">
+                                <Target className="w-3 h-3" />
+                                <span>{task.goal.title}</span>
                               </Badge>
                             )}
 

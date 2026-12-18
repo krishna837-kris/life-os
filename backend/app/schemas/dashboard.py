@@ -1,7 +1,10 @@
 from pydantic import BaseModel
 
 from app.schemas.daily import DailyCheckinRead
+from app.schemas.goal import GoalRead
+from app.schemas.habit import HabitRead
 from app.schemas.inbox import InboxItemRead
+from app.schemas.journal import JournalEntryRead
 from app.schemas.settings import WorkspaceSettingsRead
 from app.schemas.task import TaskRead
 
@@ -36,6 +39,34 @@ class TaskMetrics(BaseModel):
     completed_total: int
 
 
+class HabitMetrics(BaseModel):
+    """Aggregate counts for active habits and today's completion rate."""
+
+    active_habits: int
+    completed_today: int
+    completion_rate_today: int
+    best_active_streak: int
+
+
+class GoalMetrics(BaseModel):
+    """Aggregate counts and progress for active goals and milestones."""
+
+    active_goals: int
+    completed_goals: int
+    milestones_completed: int
+    milestones_total: int
+    avg_progress_pct: int
+
+
+class JournalMetrics(BaseModel):
+    """Aggregate counts for active journal entries and notes."""
+
+    total_entries: int
+    entries_this_week: int
+    pinned_count: int
+    unique_tags_count: int
+
+
 class DashboardOverview(BaseModel):
     """Unified payload powering the LifeOS Dashboard Overview page."""
 
@@ -46,4 +77,10 @@ class DashboardOverview(BaseModel):
     recent_inbox_items: list[InboxItemRead]
     task_metrics: TaskMetrics
     upcoming_tasks: list[TaskRead]
+    habit_metrics: HabitMetrics
+    today_habits: list[HabitRead]
+    goal_metrics: GoalMetrics
+    active_goals: list[GoalRead]
+    journal_metrics: JournalMetrics
+    recent_journal_entries: list[JournalEntryRead]
     modules: list[ModuleCardSummary]

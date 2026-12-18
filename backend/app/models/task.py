@@ -28,11 +28,21 @@ class Task(TimestampMixin, Base):
         nullable=True,
         index=True,
     )
+    goal_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey("goals.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
 
     project: Mapped["Project | None"] = relationship(
         "Project",
+        back_populates="tasks",
+    )
+    goal: Mapped["Goal | None"] = relationship(
+        "Goal",
         back_populates="tasks",
     )

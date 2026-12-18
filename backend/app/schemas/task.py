@@ -19,6 +19,16 @@ class TaskProjectRef(BaseModel):
     color: ProjectColor
 
 
+class TaskGoalRef(BaseModel):
+    """Lightweight goal summary embedded in task responses."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    color: str
+
+
 class TaskCreate(BaseModel):
     """Payload to create a new task."""
 
@@ -28,6 +38,7 @@ class TaskCreate(BaseModel):
     priority: TaskPriority = "medium"
     due_date: date | None = None
     project_id: int | None = None
+    goal_id: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -48,6 +59,7 @@ class TaskUpdate(BaseModel):
     priority: TaskPriority | None = None
     due_date: date | None = None
     project_id: int | None = None
+    goal_id: int | None = None
 
     @field_validator("title")
     @classmethod
@@ -74,6 +86,8 @@ class TaskRead(BaseModel):
     due_date: date | None = None
     project_id: int | None = None
     project: TaskProjectRef | None = None
+    goal_id: int | None = None
+    goal: TaskGoalRef | None = None
     completed_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

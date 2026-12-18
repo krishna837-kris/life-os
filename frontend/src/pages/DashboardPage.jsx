@@ -3,23 +3,28 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   Calendar,
   Check,
   CheckCircle2,
   CheckSquare,
+  Flame,
   Pin,
   Plus,
   RefreshCw,
   Sparkles,
+  Target,
 } from "lucide-react";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { useWorkspace } from "../context/WorkspaceContext";
 import {
+  carryOverCheckinToJournal,
   createInboxItem,
   fetchDashboard,
   getLocalIsoDate,
+  toggleHabitCheckIn,
   updateInboxItem,
   updateTask,
   upsertTodayCheckin,
@@ -71,6 +76,8 @@ export default function DashboardPage() {
   const [reflection, setReflection] = useState("");
   const [savingCheckin, setSavingCheckin] = useState(false);
   const [checkinSaved, setCheckinSaved] = useState(false);
+  const [carryingOver, setCarryingOver] = useState(false);
+  const [journalCarrySaved, setJournalCarrySaved] = useState(false);
 
   const [captureContent, setCaptureContent] = useState("");
   const [captureCategory, setCaptureCategory] = useState("note");
@@ -142,6 +149,33 @@ export default function DashboardPage() {
     }
   };
 
+  const handleCarryOverToJournal = async () => {
+    setCarryingOver(true);
+    setJournalCarrySaved(false);
+    setError(null);
+    try {
+      await upsertTodayCheckin({
+        top_priority: topPriority,
+        priority_completed: priorityCompleted,
+        energy_level: energyLevel,
+        mood: mood || null,
+        reflection,
+      });
+      await carryOverCheckinToJournal({}, todayIso);
+      setJournalCarrySaved(true);
+      setTimeout(() => setJournalCarrySaved(false), 3000);
+      await Promise.all([loadDashboard(), refreshShell()]);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          "Add a priority, mood, energy level, or reflection before sending to Journal."
+      );
+    } finally {
+      setCarryingOver(false);
+    }
+  };
+
   const handleQuickCapture = async (e) => {
     e.preventDefault();
     const cleaned = captureContent.trim();
@@ -188,15 +222,18 @@ export default function DashboardPage() {
     }
   };
 
+  const handleToggleHabit = async (habit) => {
+    try {
+      await toggleHabitCheckIn(habit.id);
+      await Promise.all([loadDashboard(), refreshShell()]);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message || "Failed to check in habit.");
+    }
+  };
+
   const displayName = overview?.settings?.display_name || settings.display_name;
   const intentionPrompt =
     overview?.settings?.daily_intention_prompt || settings.daily_intention_prompt;
-  const inboxMetrics = overview?.inbox_metrics || {
-    active_total: 0,
-    open_tasks: 0,
-    pinned_count: 0,
-    archived_count: 0,
-  };
   const taskMetrics = overview?.task_metrics || {
     total_open: 0,
     in_progress: 0,
@@ -204,8 +241,30 @@ export default function DashboardPage() {
     overdue: 0,
     completed_total: 0,
   };
+  const habitMetrics = overview?.habit_metrics || {
+    active_habits: 0,
+    completed_today: 0,
+    completion_rate_today: 0,
+    best_active_streak: 0,
+  };
+  const goalMetrics = overview?.goal_metrics || {
+    active_goals: 0,
+    completed_goals: 0,
+    milestones_completed: 0,
+    milestones_total: 0,
+    avg_progress_pct: 0,
+  };
+  const journalMetrics = overview?.journal_metrics || {
+    total_entries: 0,
+    entries_this_week: 0,
+    pinned_count: 0,
+    unique_tags_count: 0,
+  };
   const recentItems = overview?.recent_inbox_items || [];
   const upcomingTasks = overview?.upcoming_tasks || [];
+  const todayHabits = overview?.today_habits || [];
+  const activeGoals = overview?.active_goals || [];
+  const recentJournalEntries = overview?.recent_journal_entries || [];
   const modules = overview?.modules || [];
   const systemOk = systemHealth.api === "ok" && systemHealth.db === "ok";
 
@@ -270,11 +329,17 @@ export default function DashboardPage() {
             accent={taskMetrics.overdue > 0 ? "warning" : null}
           />
         </Link>
-        <Link to="/inbox" className="block">
+        <Link to="/habits" className="block">
           <MetricCard
-            label="Quick Inbox"
-            value={`${inboxMetrics.active_total}`}
-            hint={`${inboxMetrics.open_tasks} open tasks · ${inboxMetrics.pinned_count} pinned`}
+            label="Habits Today"
+            value={`${habitMetrics.completed_today}/${habitMetrics.active_habits}`}
+            hint={`${habitMetrics.completion_rate_today}% today · ${habitMetrics.best_active_streak} best streak`}
+            accent={
+              habitMetrics.active_habits > 0 &&
+              habitMetrics.completed_today === habitMetrics.active_habits
+                ? "success"
+                : null
+            }
           />
         </Link>
         <Link to="/system" className="block">
@@ -398,7 +463,32 @@ export default function DashboardPage() {
               />
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleCarryOverToJournal}
+                  disabled={
+                    carryingOver ||
+                    savingCheckin ||
+                    (!topPriority.trim() && !reflection.trim() && !mood && energyLevel === null)
+                  }
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>{carryingOver ? "Sending..." : "Save to Journal"}</span>
+                </Button>
+                {journalCarrySaved && (
+                  <Link
+                    to="/journal"
+                    className="text-xs font-medium text-[var(--accent-success)] hover:underline inline-flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3" />
+                    <span>Synced to Journal</span>
+                  </Link>
+                )}
+              </div>
               <Button type="submit" size="sm" disabled={savingCheckin}>
                 {savingCheckin ? "Saving..." : "Save Check-in"}
               </Button>
@@ -518,72 +608,285 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Priority Tasks */}
-      <Card>
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            <CheckSquare className="w-4 h-4 text-[var(--accent-primary)]" />
-            <div>
-              <h2 className="text-base font-semibold tracking-tight">Priority Tasks</h2>
-              <p className="text-xs text-[var(--text-muted)]">
-                Next open tasks sorted by priority and due date.
-              </p>
+      {/* Priority Tasks & Today's Habits row */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <Card className="lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <CheckSquare className="w-4 h-4 text-[var(--accent-primary)]" />
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">Priority Tasks</h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Next open tasks sorted by priority and due date.
+                </p>
+              </div>
             </div>
+            <Link
+              to="/tasks"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open Tasks</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
           </div>
-          <Link
-            to="/tasks"
-            className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
-          >
-            <span>Open Tasks</span>
-            <ArrowRight className="w-3 h-3" />
-          </Link>
-        </div>
 
-        {upcomingTasks.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
-            No open tasks yet.{" "}
-            <Link to="/tasks" className="text-[var(--accent-primary)] hover:underline">
-              Create your first task
-            </Link>{" "}
-            or promote one from Quick Inbox.
+          {upcomingTasks.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+              No open tasks yet.{" "}
+              <Link to="/tasks" className="text-[var(--accent-primary)] hover:underline">
+                Create your first task
+              </Link>{" "}
+              or promote one from Quick Inbox.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {upcomingTasks.map((task) => {
+                const isOverdue = task.due_date && task.due_date < todayIso;
+                const isDueToday = task.due_date && task.due_date === todayIso;
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTaskDone(task)}
+                        aria-label="Complete task"
+                        className="w-4 h-4 rounded border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] flex items-center justify-center shrink-0 cursor-pointer"
+                      />
+                      <span className="text-sm font-medium truncate">{task.title}</span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {task.project && <Badge variant="neutral">{task.project.name}</Badge>}
+                      {task.goal && (
+                        <Badge variant="indigo">
+                          <Target className="w-3 h-3" />
+                          <span>{task.goal.title}</span>
+                        </Badge>
+                      )}
+                      <Badge variant={PRIORITY_BADGES[task.priority] || "neutral"}>
+                        {task.priority}
+                      </Badge>
+                      {task.due_date && (
+                        <Badge
+                          variant={isOverdue ? "danger" : isDueToday ? "warning" : "neutral"}
+                        >
+                          <Calendar className="w-3 h-3" />
+                          <span>{isDueToday ? "Today" : task.due_date}</span>
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card className="lg:col-span-6">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-2">
+              <Flame className="w-4 h-4 text-[var(--accent-success)]" />
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">Today&apos;s Habits</h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  One-click daily check-ins and active streaks.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/habits"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open Habits</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
           </div>
-        ) : (
-          <div className="space-y-2">
-            {upcomingTasks.map((task) => {
-              const isOverdue = task.due_date && task.due_date < todayIso;
-              const isDueToday = task.due_date && task.due_date === todayIso;
-              return (
+
+          {todayHabits.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+              No habits tracked yet.{" "}
+              <Link to="/habits" className="text-[var(--accent-primary)] hover:underline">
+                Create your first habit
+              </Link>
+              .
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {todayHabits.map((habit) => (
                 <div
-                  key={task.id}
+                  key={habit.id}
                   className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button
                       type="button"
-                      onClick={() => handleToggleTaskDone(task)}
-                      aria-label="Complete task"
-                      className="w-4 h-4 rounded border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] flex items-center justify-center shrink-0 cursor-pointer"
-                    />
-                    <span className="text-sm font-medium truncate">{task.title}</span>
+                      onClick={() => handleToggleHabit(habit)}
+                      aria-label={`Check in ${habit.name}`}
+                      className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
+                        habit.completed_today
+                          ? "bg-[var(--accent-success)] border-[var(--accent-success)] text-white"
+                          : "border-[var(--border-subtle)] hover:border-[var(--accent-primary)]"
+                      }`}
+                    >
+                      {habit.completed_today && <Check className="w-3 h-3" />}
+                    </button>
+                    <span
+                      className={`text-sm font-medium truncate ${
+                        habit.completed_today ? "text-[var(--text-muted)]" : ""
+                      }`}
+                    >
+                      {habit.name}
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {task.project && <Badge variant="neutral">{task.project.name}</Badge>}
-                    <Badge variant={PRIORITY_BADGES[task.priority] || "neutral"}>
-                      {task.priority}
+                    <Badge variant={habit.current_streak > 0 ? "success" : "neutral"}>
+                      <Flame className="w-3 h-3" />
+                      <span>
+                        {habit.current_streak}
+                        {habit.cadence === "weekly" ? "w" : "d"}
+                      </span>
                     </Badge>
-                    {task.due_date && (
-                      <Badge
-                        variant={isOverdue ? "danger" : isDueToday ? "warning" : "neutral"}
-                      >
-                        <Calendar className="w-3 h-3" />
-                        <span>{isDueToday ? "Today" : task.due_date}</span>
-                      </Badge>
-                    )}
                   </div>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Active Goals & Milestones */}
+      <Card>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <Target className="w-4 h-4 text-[var(--accent-primary)]" />
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">Active Goals &amp; Milestones</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                {goalMetrics.active_goals} active · {goalMetrics.milestones_completed}/
+                {goalMetrics.milestones_total} milestones · {goalMetrics.avg_progress_pct}% avg progress
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/goals"
+            className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+          >
+            <span>Open Goals</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {activeGoals.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+            No active goals yet.{" "}
+            <Link to="/goals" className="text-[var(--accent-primary)] hover:underline">
+              Define your first goal
+            </Link>{" "}
+            to link milestones, tasks, and habits.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {activeGoals.map((goal) => (
+              <Link
+                key={goal.id}
+                to="/goals"
+                className="block rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 hover:border-[var(--accent-primary)]/40 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium truncate">{goal.title}</span>
+                  <span className="text-xs font-semibold text-[var(--accent-primary)] shrink-0">
+                    {goal.progress_pct}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden mt-2">
+                  <div
+                    className="h-full bg-[var(--accent-primary)] transition-all duration-200"
+                    style={{ width: `${goal.progress_pct}%` }}
+                  />
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                  {goal.timeframe && <Badge variant="neutral">{goal.timeframe}</Badge>}
+                  {goal.has_milestones && (
+                    <span>
+                      {goal.milestones_completed}/{goal.milestones_total} milestones
+                    </span>
+                  )}
+                  {goal.open_tasks_count > 0 && <span>· {goal.open_tasks_count} open tasks</span>}
+                  {goal.target_date && <span>· due {goal.target_date}</span>}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* Recent Journal & Notes */}
+      <Card>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[var(--accent-primary)]" />
+            <div>
+              <h2 className="text-base font-semibold tracking-tight">Recent Journal &amp; Notes</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                {journalMetrics.total_entries} entries · {journalMetrics.entries_this_week} this week ·{" "}
+                {journalMetrics.unique_tags_count} tags
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/journal"
+            className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+          >
+            <span>Open Journal</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
+        </div>
+
+        {recentJournalEntries.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border-subtle)] px-4 py-6 text-center text-xs text-[var(--text-muted)]">
+            No journal entries yet.{" "}
+            <Link to="/journal" className="text-[var(--accent-primary)] hover:underline">
+              Write your first note
+            </Link>{" "}
+            or send today&apos;s check-in reflection to your Journal.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {recentJournalEntries.map((entry) => (
+              <Link
+                key={entry.id}
+                to="/journal"
+                className="block rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 hover:border-[var(--accent-primary)]/40 transition-colors"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium truncate flex items-center gap-1.5">
+                    {entry.is_pinned && (
+                      <Pin className="w-3 h-3 text-[var(--accent-primary)] shrink-0" />
+                    )}
+                    <span className="truncate">{entry.title}</span>
+                  </span>
+                  <Badge variant="neutral">{entry.entry_type}</Badge>
+                </div>
+                {entry.excerpt && (
+                  <p className="text-xs text-[var(--text-secondary)] mt-1.5 line-clamp-2">
+                    {entry.excerpt}
+                  </p>
+                )}
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                  <span>{entry.entry_date}</span>
+                  <span>· {entry.word_count} words</span>
+                  {entry.tags.slice(0, 3).map((tag) => (
+                    <Badge key={tag} variant="indigo">
+                      #{tag}
+                    </Badge>
+                  ))}
+                </div>
+              </Link>
+            ))}
           </div>
         )}
       </Card>

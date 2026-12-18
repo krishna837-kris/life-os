@@ -22,12 +22,9 @@ const WORKSPACE_NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/inbox", label: "Quick Inbox", icon: Inbox, countKey: "inbox" },
   { to: "/tasks", label: "Tasks & Projects", icon: CheckSquare, countKey: "tasks" },
-];
-
-const MODULE_NAV = [
-  { to: "/modules/habits", label: "Habits & Routines", icon: Flame },
-  { to: "/modules/goals", label: "Goals & Milestones", icon: Target },
-  { to: "/modules/journal", label: "Journal & Notes", icon: BookOpen },
+  { to: "/habits", label: "Habits & Routines", icon: Flame, countKey: "habits" },
+  { to: "/goals", label: "Goals & Milestones", icon: Target, countKey: "goals" },
+  { to: "/journal", label: "Journal & Notes", icon: BookOpen, countKey: "journal" },
 ];
 
 const SYSTEM_NAV = [
@@ -41,6 +38,9 @@ export function AppShell() {
     settings,
     activeInboxCount,
     openTasksCount,
+    habitsProgress,
+    activeGoalsCount,
+    journalEntriesCount,
     systemHealth,
   } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -55,6 +55,11 @@ export function AppShell() {
   const getNavCount = (countKey) => {
     if (countKey === "inbox" && activeInboxCount > 0) return String(activeInboxCount);
     if (countKey === "tasks" && openTasksCount > 0) return String(openTasksCount);
+    if (countKey === "habits" && habitsProgress.total > 0) {
+      return `${habitsProgress.completed}/${habitsProgress.total}`;
+    }
+    if (countKey === "goals" && activeGoalsCount > 0) return String(activeGoalsCount);
+    if (countKey === "journal" && journalEntriesCount > 0) return String(journalEntriesCount);
     return null;
   };
 
@@ -106,19 +111,6 @@ export function AppShell() {
                 icon={item.icon}
                 label={item.label}
                 badge={getNavCount(item.countKey)}
-                onClick={closeMobile}
-              />
-            ))}
-          </NavSection>
-
-          <NavSection title="Modules">
-            {MODULE_NAV.map((item) => (
-              <SidebarLink
-                key={item.to}
-                to={item.to}
-                icon={item.icon}
-                label={item.label}
-                subtleBadge="Soon"
                 onClick={closeMobile}
               />
             ))}

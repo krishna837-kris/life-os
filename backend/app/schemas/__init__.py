@@ -1,9 +1,30 @@
 from app.schemas.daily import DailyCheckinRead, DailyCheckinUpsert
 from app.schemas.dashboard import (
     DashboardOverview,
+    GoalMetrics,
+    HabitMetrics,
     InboxMetrics,
+    JournalMetrics,
     ModuleCardSummary,
     TaskMetrics,
+)
+from app.schemas.goal import (
+    GoalCreate,
+    GoalHabitSummary,
+    GoalRead,
+    GoalTaskSummary,
+    GoalUpdate,
+    MilestoneCreate,
+    MilestoneRead,
+    MilestoneUpdate,
+)
+from app.schemas.habit import (
+    HabitCreate,
+    HabitDayEntry,
+    HabitGoalRef,
+    HabitLogToggle,
+    HabitRead,
+    HabitUpdate,
 )
 from app.schemas.inbox import (
     InboxItemCreate,
@@ -12,10 +33,18 @@ from app.schemas.inbox import (
     InboxPromoteResponse,
     InboxPromoteToTask,
 )
+from app.schemas.journal import (
+    JournalCarryOverRequest,
+    JournalEntryCreate,
+    JournalEntryRead,
+    JournalEntryUpdate,
+    JournalTagSummary,
+)
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
 from app.schemas.settings import WorkspaceSettingsRead, WorkspaceSettingsUpdate
 from app.schemas.task import (
     TaskCreate,
+    TaskGoalRef,
     TaskProjectRef,
     TaskRead,
     TaskUpdate,
@@ -38,8 +67,31 @@ __all__ = [
     "TaskUpdate",
     "TaskRead",
     "TaskProjectRef",
+    "TaskGoalRef",
+    "HabitCreate",
+    "HabitUpdate",
+    "HabitLogToggle",
+    "HabitDayEntry",
+    "HabitRead",
+    "HabitGoalRef",
+    "GoalCreate",
+    "GoalUpdate",
+    "GoalRead",
+    "GoalTaskSummary",
+    "GoalHabitSummary",
+    "MilestoneCreate",
+    "MilestoneUpdate",
+    "MilestoneRead",
     "DashboardOverview",
     "InboxMetrics",
     "TaskMetrics",
+    "HabitMetrics",
+    "GoalMetrics",
+    "JournalMetrics",
     "ModuleCardSummary",
+    "JournalEntryCreate",
+    "JournalEntryUpdate",
+    "JournalEntryRead",
+    "JournalCarryOverRequest",
+    "JournalTagSummary",
 ]

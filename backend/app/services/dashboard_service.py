@@ -11,7 +11,10 @@ from app.services.daily_service import (
     get_checkin_for_date,
     resolve_today_date,
 )
+from app.services.goal_service import get_goal_metrics, list_goals
+from app.services.habit_service import get_habit_metrics, list_habits
 from app.services.inbox_service import get_inbox_metrics, list_inbox_items
+from app.services.journal_service import get_journal_metrics, list_journal_entries
 from app.services.settings_service import get_or_create_settings
 from app.services.task_service import get_task_metrics, list_upcoming_tasks
 
@@ -28,6 +31,13 @@ def get_dashboard_overview(
     recent_items = list_inbox_items(db, archived=False, limit=6)
     task_metrics = get_task_metrics(db, today)
     upcoming_tasks = list_upcoming_tasks(db, limit=5)
+    today_habits = list_habits(db, include_archived=False, today=today, history_days=7)
+    habit_metrics = get_habit_metrics(today_habits)
+    all_goals = list_goals(db, include_archived=False)
+    goal_metrics = get_goal_metrics(all_goals)
+    active_goals = [g for g in all_goals if g.status != "completed"][:4]
+    journal_metrics = get_journal_metrics(db, today)
+    recent_journal_entries = list_journal_entries(db, include_archived=False, limit=4)
 
     modules = [
         ModuleCardSummary(
@@ -50,25 +60,25 @@ def get_dashboard_overview(
             id="habits",
             name="Habits & Routines",
             description="Daily habit check-ins, streaks, and consistency heatmaps.",
-            route="/modules/habits",
-            status="planned",
-            count_label="Planned",
+            route="/habits",
+            status="active",
+            count_label=f"{habit_metrics.completed_today}/{habit_metrics.active_habits} today",
         ),
         ModuleCardSummary(
             id="goals",
             name="Goals & Milestones",
             description="Quarterly objectives, key results, and long-horizon tracking.",
-            route="/modules/goals",
-            status="planned",
-            count_label="Planned",
+            route="/goals",
+            status="active",
+            count_label=f"{goal_metrics.active_goals} active",
         ),
         ModuleCardSummary(
             id="journal",
             name="Journal & Notes",
             description="Long-form daily logs, reflections, and searchable knowledge notes.",
-            route="/modules/journal",
-            status="planned",
-            count_label="Planned",
+            route="/journal",
+            status="active",
+            count_label=f"{journal_metrics.total_entries} entries",
         ),
     ]
 
@@ -80,5 +90,11 @@ def get_dashboard_overview(
         recent_inbox_items=[InboxItemRead.model_validate(item) for item in recent_items],
         task_metrics=task_metrics,
         upcoming_tasks=[TaskRead.model_validate(t) for t in upcoming_tasks],
+        habit_metrics=habit_metrics,
+        today_habits=today_habits,
+        goal_metrics=goal_metrics,
+        active_goals=active_goals,
+        journal_metrics=journal_metrics,
+        recent_journal_entries=recent_journal_entries,
         modules=modules,
     )

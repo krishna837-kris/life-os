@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.task import TaskCreate, TaskPriority, TaskRead, TaskStatus, TaskUpdate
 from app.services import daily_service, task_service
-from app.services.task_service import ProjectNotFoundError
+from app.services.task_service import GoalNotFoundError, ProjectNotFoundError
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
@@ -20,6 +20,7 @@ def list_tasks(
     ] = None,
     priority: Annotated[TaskPriority | None, Query()] = None,
     project_id: Annotated[int | None, Query()] = None,
+    goal_id: Annotated[int | None, Query()] = None,
     unassigned: Annotated[bool, Query()] = False,
     due_filter: Annotated[
         Literal["all", "today", "overdue", "upcoming", "none"] | None, Query()
@@ -28,13 +29,14 @@ def list_tasks(
     search: Annotated[str | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
 ):
-    """List tasks with optional status, priority, project, due date, and text filters."""
+    """List tasks with optional status, priority, project, goal, due date, and text filters."""
     today = target_date or daily_service.resolve_today_date(db)
     return task_service.list_tasks(
         db,
         status=status_filter,
         priority=priority,
         project_id=project_id,
+        goal_id=goal_id,
         unassigned=unassigned,
         due_filter=due_filter,
         today=today,
@@ -48,7 +50,7 @@ def create_task(payload: TaskCreate, db: Session = Depends(get_db)):
     """Create a new task."""
     try:
         return task_service.create_task(db, payload)
-    except ProjectNotFoundError as exc:
+    except (ProjectNotFoundError, GoalNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
@@ -70,7 +72,7 @@ def update_task(
         )
     try:
         return task_service.update_task(db, task, payload)
-    except ProjectNotFoundError as exc:
+    except (ProjectNotFoundError, GoalNotFoundError) as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
