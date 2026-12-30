@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   Activity,
   BookOpen,
+  CalendarRange,
   CheckSquare,
   Flame,
+  HeartPulse,
   Inbox,
   LayoutDashboard,
   Menu,
@@ -25,6 +27,8 @@ const WORKSPACE_NAV = [
   { to: "/habits", label: "Habits & Routines", icon: Flame, countKey: "habits" },
   { to: "/goals", label: "Goals & Milestones", icon: Target, countKey: "goals" },
   { to: "/journal", label: "Journal & Notes", icon: BookOpen, countKey: "journal" },
+  { to: "/health", label: "Health & Fitness", icon: HeartPulse, countKey: "health" },
+  { to: "/reviews", label: "Reviews", icon: CalendarRange, countKey: "reviews" },
 ];
 
 const SYSTEM_NAV = [
@@ -41,6 +45,8 @@ export function AppShell() {
     habitsProgress,
     activeGoalsCount,
     journalEntriesCount,
+    workoutsThisWeek,
+    reviewsCount,
     systemHealth,
   } = useWorkspace();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -60,6 +66,8 @@ export function AppShell() {
     }
     if (countKey === "goals" && activeGoalsCount > 0) return String(activeGoalsCount);
     if (countKey === "journal" && journalEntriesCount > 0) return String(journalEntriesCount);
+    if (countKey === "health" && workoutsThisWeek > 0) return `${workoutsThisWeek}w`;
+    if (countKey === "reviews" && reviewsCount > 0) return String(reviewsCount);
     return null;
   };
 
@@ -186,7 +194,15 @@ export function AppShell() {
         </header>
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="py-12 text-center text-sm text-[var(--text-muted)]">
+                Loading view...
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

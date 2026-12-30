@@ -5,10 +5,12 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
+  CalendarRange,
   Check,
   CheckCircle2,
   CheckSquare,
   Flame,
+  HeartPulse,
   Pin,
   Plus,
   RefreshCw,
@@ -259,6 +261,19 @@ export default function DashboardPage() {
     entries_this_week: 0,
     pinned_count: 0,
     unique_tags_count: 0,
+  };
+  const healthMetrics = overview?.health_metrics || {
+    workouts_this_week: 0,
+    workout_minutes_this_week: 0,
+    avg_sleep_hours_7d: null,
+    avg_steps_7d: null,
+    latest_weight_kg: null,
+  };
+  const reviewMetrics = overview?.review_metrics || {
+    total_reviews: 0,
+    completed_reviews: 0,
+    draft_reviews: 0,
+    latest_period_end: null,
   };
   const recentItems = overview?.recent_inbox_items || [];
   const upcomingTasks = overview?.upcoming_tasks || [];
@@ -891,12 +906,97 @@ export default function DashboardPage() {
         )}
       </Card>
 
+      {/* Health & Reviews Snapshot Row */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <HeartPulse className="w-4 h-4 text-[var(--accent-primary)]" />
+              <h2 className="text-sm font-semibold tracking-tight">Health &amp; Fitness</h2>
+            </div>
+            <Link
+              to="/health"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Workouts</div>
+              <div className="text-base font-semibold mt-0.5">{healthMetrics.workouts_this_week}</div>
+              <div className="text-[10px] text-[var(--text-secondary)]">
+                {healthMetrics.workout_minutes_this_week}m this wk
+              </div>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Avg Sleep</div>
+              <div className="text-base font-semibold mt-0.5">
+                {healthMetrics.avg_sleep_hours_7d != null
+                  ? `${healthMetrics.avg_sleep_hours_7d}h`
+                  : "—"}
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)]">7-day avg</div>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Avg Steps</div>
+              <div className="text-base font-semibold mt-0.5">
+                {healthMetrics.avg_steps_7d != null
+                  ? healthMetrics.avg_steps_7d.toLocaleString()
+                  : "—"}
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)]">
+                {healthMetrics.latest_weight_kg != null
+                  ? `${healthMetrics.latest_weight_kg} kg`
+                  : "7-day avg"}
+              </div>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarRange className="w-4 h-4 text-[var(--accent-primary)]" />
+              <h2 className="text-sm font-semibold tracking-tight">Weekly &amp; Monthly Reviews</h2>
+            </div>
+            <Link
+              to="/reviews"
+              className="text-xs font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>Open</span>
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Completed</div>
+              <div className="text-base font-semibold mt-0.5">{reviewMetrics.completed_reviews}</div>
+              <div className="text-[10px] text-[var(--text-secondary)]">Saved reviews</div>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Drafts</div>
+              <div className="text-base font-semibold mt-0.5">{reviewMetrics.draft_reviews}</div>
+              <div className="text-[10px] text-[var(--text-secondary)]">In progress</div>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-muted)]">Latest</div>
+              <div className="text-sm font-semibold mt-1 truncate">
+                {reviewMetrics.latest_period_end || "None"}
+              </div>
+              <div className="text-[10px] text-[var(--text-secondary)]">Last period</div>
+            </div>
+          </div>
+        </Card>
+      </div>
+
       {/* LifeOS Modules Grid */}
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold tracking-tight">LifeOS Modules</h2>
           <span className="text-xs text-[var(--text-muted)]">
-            Core shell ready for modular expansion
+            {modules.length} active modules · LifeOS v1.0
           </span>
         </div>
 

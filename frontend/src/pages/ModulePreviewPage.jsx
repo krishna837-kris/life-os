@@ -36,7 +36,7 @@ export default function ModulePreviewPage() {
 
         <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
           This module slot is reserved for future LifeOS expansion. All core modules (Inbox,
-          Tasks, Habits, Goals, and Journal) are active in the sidebar.
+          Tasks, Habits, Goals, Journal, Health &amp; Fitness, and Reviews) are active in the sidebar.
         </p>
 
         <div className="pt-2 flex flex-wrap gap-2">

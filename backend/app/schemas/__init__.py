@@ -3,9 +3,11 @@ from app.schemas.dashboard import (
     DashboardOverview,
     GoalMetrics,
     HabitMetrics,
+    HealthMetrics,
     InboxMetrics,
     JournalMetrics,
     ModuleCardSummary,
+    ReviewMetrics,
     TaskMetrics,
 )
 from app.schemas.goal import (
@@ -40,7 +42,21 @@ from app.schemas.journal import (
     JournalEntryUpdate,
     JournalTagSummary,
 )
+from app.schemas.health import (
+    HealthLogRead,
+    HealthLogUpsert,
+    HealthSummary,
+    WorkoutCreate,
+    WorkoutRead,
+    WorkoutUpdate,
+)
 from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
+from app.schemas.review import (
+    ReviewGenerateRequest,
+    ReviewRead,
+    ReviewSnapshot,
+    ReviewUpdate,
+)
 from app.schemas.settings import WorkspaceSettingsRead, WorkspaceSettingsUpdate
 from app.schemas.task import (
     TaskCreate,
@@ -88,10 +104,22 @@ __all__ = [
     "HabitMetrics",
     "GoalMetrics",
     "JournalMetrics",
+    "HealthMetrics",
+    "ReviewMetrics",
     "ModuleCardSummary",
     "JournalEntryCreate",
     "JournalEntryUpdate",
     "JournalEntryRead",
     "JournalCarryOverRequest",
     "JournalTagSummary",
+    "WorkoutCreate",
+    "WorkoutUpdate",
+    "WorkoutRead",
+    "HealthLogUpsert",
+    "HealthLogRead",
+    "HealthSummary",
+    "ReviewGenerateRequest",
+    "ReviewUpdate",
+    "ReviewRead",
+    "ReviewSnapshot",
 ]

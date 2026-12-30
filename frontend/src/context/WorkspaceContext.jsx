@@ -2,11 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import {
   fetchApiHealth,
   fetchDbHealth,
+  fetchHealthSummary,
   fetchSettings,
   listGoals,
   listHabits,
   listInboxItems,
   listJournalEntries,
+  listReviews,
   listTasks,
 } from "../services/lifeos";
 
@@ -27,6 +29,8 @@ export function WorkspaceProvider({ children }) {
   const [habitsProgress, setHabitsProgress] = useState({ completed: 0, total: 0 });
   const [activeGoalsCount, setActiveGoalsCount] = useState(0);
   const [journalEntriesCount, setJournalEntriesCount] = useState(0);
+  const [workoutsThisWeek, setWorkoutsThisWeek] = useState(0);
+  const [reviewsCount, setReviewsCount] = useState(0);
   const [systemHealth, setSystemHealth] = useState({
     api: "loading",
     db: "loading",
@@ -42,6 +46,8 @@ export function WorkspaceProvider({ children }) {
       habitsResult,
       goalsResult,
       journalResult,
+      healthResult,
+      reviewsResult,
     ] = await Promise.allSettled([
       fetchApiHealth(),
       fetchDbHealth(),
@@ -51,6 +57,8 @@ export function WorkspaceProvider({ children }) {
       listHabits({ includeArchived: false, historyDays: 7 }),
       listGoals({ status: "active", includeArchived: false }),
       listJournalEntries({ includeArchived: false }),
+      fetchHealthSummary(),
+      listReviews(),
     ]);
 
     setSystemHealth({
@@ -85,6 +93,14 @@ export function WorkspaceProvider({ children }) {
     if (journalResult.status === "fulfilled") {
       setJournalEntriesCount(journalResult.value.length);
     }
+
+    if (healthResult.status === "fulfilled") {
+      setWorkoutsThisWeek(healthResult.value.workouts_this_week || 0);
+    }
+
+    if (reviewsResult.status === "fulfilled") {
+      setReviewsCount(reviewsResult.value.length);
+    }
   }, []);
 
   useEffect(() => {
@@ -103,6 +119,8 @@ export function WorkspaceProvider({ children }) {
         habitsProgress,
         activeGoalsCount,
         journalEntriesCount,
+        workoutsThisWeek,
+        reviewsCount,
         systemHealth,
         refreshShell,
       }}

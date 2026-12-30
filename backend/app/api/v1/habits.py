@@ -36,6 +36,7 @@ def create_habit(
     payload: HabitCreate,
     db: Session = Depends(get_db),
     target_date: Annotated[date | None, Query()] = None,
+    history_days: Annotated[int, Query(ge=7, le=30)] = 14,
 ):
     """Create a new daily or weekly habit."""
     today = target_date or daily_service.resolve_today_date(db)
@@ -46,7 +47,7 @@ def create_habit(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         ) from exc
-    return habit_service.serialize_habit(habit, today)
+    return habit_service.serialize_habit(habit, today, history_days=history_days)
 
 
 @router.patch("/{habit_id}", response_model=HabitRead)
@@ -55,6 +56,7 @@ def update_habit(
     payload: HabitUpdate,
     db: Session = Depends(get_db),
     target_date: Annotated[date | None, Query()] = None,
+    history_days: Annotated[int, Query(ge=7, le=30)] = 14,
 ):
     """Update a habit's name, cadence, weekly target, color, goal link, or archive state."""
     habit = habit_service.get_habit(db, habit_id)
@@ -71,7 +73,7 @@ def update_habit(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=str(exc),
         ) from exc
-    return habit_service.serialize_habit(updated, today)
+    return habit_service.serialize_habit(updated, today, history_days=history_days)
 
 
 @router.post("/{habit_id}/check-in", response_model=HabitRead)
@@ -80,6 +82,7 @@ def toggle_habit_check_in(
     payload: HabitLogToggle | None = None,
     db: Session = Depends(get_db),
     target_date: Annotated[date | None, Query()] = None,
+    history_days: Annotated[int, Query(ge=7, le=30)] = 14,
 ):
     """Toggle or set a habit completion for a calendar date (defaults to today)."""
     habit = habit_service.get_habit(db, habit_id)
@@ -98,7 +101,7 @@ def toggle_habit_check_in(
         completed=body.completed,
         note=body.note,
     )
-    return habit_service.serialize_habit(updated, today)
+    return habit_service.serialize_habit(updated, today, history_days=history_days)
 
 
 @router.delete("/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)

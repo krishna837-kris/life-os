@@ -52,6 +52,9 @@ class Phase4HabitsTests(unittest.TestCase):
         self.assertEqual(h.current_streak, 0)
         self.assertEqual(len(h.recent_days), 14)
 
+        h30 = habits.list_habits(db=self.db, target_date=today, history_days=30)
+        self.assertEqual(len(h30[0].recent_days), 30)
+
         # Log yesterday and 2 days ago: streak is 2 and still alive before today's check-in
         habits.toggle_habit_check_in(
             h.id,

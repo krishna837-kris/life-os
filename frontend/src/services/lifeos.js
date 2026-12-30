@@ -171,10 +171,11 @@ export async function updateHabit(habitId, payload, targetDate = getLocalIsoDate
 export async function toggleHabitCheckIn(
   habitId,
   payload = {},
-  targetDate = getLocalIsoDate()
+  targetDate = getLocalIsoDate(),
+  historyDays = 14
 ) {
   const res = await api.post(`/api/v1/habits/${habitId}/check-in`, payload, {
-    params: { target_date: targetDate },
+    params: { target_date: targetDate, history_days: historyDays },
   });
   return res.data;
 }
@@ -279,4 +280,98 @@ export async function carryOverCheckinToJournal(
     ...payload,
   });
   return res.data;
+}
+
+// --- Phase 7: Health & Fitness ---
+
+export async function fetchHealthSummary(targetDate = getLocalIsoDate()) {
+  const res = await api.get("/api/v1/health-fitness/summary", {
+    params: { target_date: targetDate },
+  });
+  return res.data;
+}
+
+export async function listHealthLogs({ startDate = null, endDate = null, limit = 14 } = {}) {
+  const params = { limit };
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const res = await api.get("/api/v1/health-fitness/logs", { params });
+  return res.data;
+}
+
+export async function upsertHealthLog(logDate, payload) {
+  const res = await api.put(`/api/v1/health-fitness/logs/${logDate}`, payload);
+  return res.data;
+}
+
+export async function deleteHealthLog(logDate) {
+  await api.delete(`/api/v1/health-fitness/logs/${logDate}`);
+}
+
+export async function listWorkouts({
+  workoutType = null,
+  startDate = null,
+  endDate = null,
+  limit = 100,
+} = {}) {
+  const params = { limit };
+  if (workoutType && workoutType !== "all") params.workout_type = workoutType;
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+  const res = await api.get("/api/v1/health-fitness/workouts", { params });
+  return res.data;
+}
+
+export async function createWorkout(payload) {
+  const res = await api.post("/api/v1/health-fitness/workouts", payload);
+  return res.data;
+}
+
+export async function updateWorkout(workoutId, payload) {
+  const res = await api.patch(`/api/v1/health-fitness/workouts/${workoutId}`, payload);
+  return res.data;
+}
+
+export async function deleteWorkout(workoutId) {
+  await api.delete(`/api/v1/health-fitness/workouts/${workoutId}`);
+}
+
+// --- Phase 8: Weekly & Monthly Reviews ---
+
+export async function listReviews({ periodType = null, status = null } = {}) {
+  const params = {};
+  if (periodType && periodType !== "all") params.period_type = periodType;
+  if (status && status !== "all") params.status = status;
+  const res = await api.get("/api/v1/reviews", { params });
+  return res.data;
+}
+
+export async function previewReviewSnapshot({
+  periodType = "weekly",
+  referenceDate = getLocalIsoDate(),
+} = {}) {
+  const res = await api.get("/api/v1/reviews/preview", {
+    params: { period_type: periodType, reference_date: referenceDate },
+  });
+  return res.data;
+}
+
+export async function generateReview({
+  periodType = "weekly",
+  referenceDate = getLocalIsoDate(),
+} = {}) {
+  const res = await api.post("/api/v1/reviews/generate", {
+    period_type: periodType,
+    reference_date: referenceDate,
+  });
+  return res.data;
+}
+
+export async function updateReview(reviewId, payload) {
+  const res = await api.patch(`/api/v1/reviews/${reviewId}`, payload);
+  return res.data;
+}
+
+export async function deleteReview(reviewId) {
+  await api.delete(`/api/v1/reviews/${reviewId}`);
 }

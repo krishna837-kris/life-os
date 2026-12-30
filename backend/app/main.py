@@ -12,7 +12,7 @@ settings = get_settings()
 
 app = FastAPI(
     title=settings.app_name,
-    version="0.6.0",
+    version="1.0.0",
 )
 
 cors_origins = [

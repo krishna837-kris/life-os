@@ -1,3 +1,5 @@
+from datetime import date
+
 from pydantic import BaseModel
 
 from app.schemas.daily import DailyCheckinRead
@@ -67,6 +69,25 @@ class JournalMetrics(BaseModel):
     unique_tags_count: int
 
 
+class HealthMetrics(BaseModel):
+    """Compact Health & Fitness snapshot for the Dashboard."""
+
+    workouts_this_week: int
+    workout_minutes_this_week: int
+    avg_sleep_hours_7d: float | None
+    avg_steps_7d: int | None
+    latest_weight_kg: float | None
+
+
+class ReviewMetrics(BaseModel):
+    """Aggregate counts for weekly and monthly reviews."""
+
+    total_reviews: int
+    completed_reviews: int
+    draft_reviews: int
+    latest_period_end: date | None
+
+
 class DashboardOverview(BaseModel):
     """Unified payload powering the LifeOS Dashboard Overview page."""
 
@@ -83,4 +104,6 @@ class DashboardOverview(BaseModel):
     active_goals: list[GoalRead]
     journal_metrics: JournalMetrics
     recent_journal_entries: list[JournalEntryRead]
+    health_metrics: HealthMetrics
+    review_metrics: ReviewMetrics
     modules: list[ModuleCardSummary]

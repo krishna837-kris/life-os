@@ -58,6 +58,7 @@ export default function HabitsPage() {
   const [habits, setHabits] = useState([]);
   const [goals, setGoals] = useState([]);
   const [showArchived, setShowArchived] = useState(false);
+  const [historyDays, setHistoryDays] = useState(30);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -86,7 +87,7 @@ export default function HabitsPage() {
       const [data, goalList] = await Promise.all([
         listHabits({
           includeArchived: showArchived,
-          historyDays: 14,
+          historyDays,
         }),
         listGoals({ includeArchived: false }),
       ]);
@@ -97,7 +98,7 @@ export default function HabitsPage() {
     } finally {
       setLoading(false);
     }
-  }, [showArchived]);
+  }, [showArchived, historyDays]);
 
   useEffect(() => {
     loadHabits();
@@ -130,8 +131,17 @@ export default function HabitsPage() {
 
   const handleToggleDate = async (habitId, logDate = null) => {
     try {
-      const updated = await toggleHabitCheckIn(habitId, logDate ? { log_date: logDate } : {});
-      setHabits((prev) => prev.map((h) => (h.id === habitId ? updated : h)));
+      const updated = await toggleHabitCheckIn(
+        habitId,
+        logDate ? { log_date: logDate } : {},
+        undefined,
+        historyDays
+      );
+      if (updated.recent_days?.length === historyDays) {
+        setHabits((prev) => prev.map((h) => (h.id === habitId ? updated : h)));
+      } else {
+        await loadHabits();
+      }
       await refreshShell();
     } catch (err) {
       setError(err.response?.data?.detail || err.message || "Failed to update check-in.");
@@ -199,11 +209,29 @@ export default function HabitsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Habits &amp; Routines</h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Build daily and weekly consistency with streaks and 14-day check-in tracking.
+            Build daily and weekly consistency with streaks and 30-day heatmap tracking.
           </p>
         </div>
 
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex gap-1 p-0.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)]">
+            {[14, 30].map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => setHistoryDays(days)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                  historyDays === days
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {days}d
+              </button>
+            ))}
+          </div>
+
+          <div className="flex gap-1.5">
           <button
             type="button"
             onClick={() => setShowArchived(false)}
@@ -226,6 +254,7 @@ export default function HabitsPage() {
           >
             Archived
           </button>
+          </div>
         </div>
       </div>
 
@@ -483,7 +512,10 @@ export default function HabitsPage() {
                               </Badge>
                             )}
                             <span className="text-[11px] text-[var(--text-muted)]">
-                              {habit.completions_last_30_days} in 30d
+                              {habit.completions_last_30_days}/30d
+                              {habit.cadence === "daily"
+                                ? ` (${Math.round((habit.completions_last_30_days / 30) * 100)}%)`
+                                : ""}
                             </span>
                           </div>
                         </div>
@@ -521,12 +553,18 @@ export default function HabitsPage() {
                       </div>
                     </div>
 
-                    {/* 14-day interactive consistency strip */}
-                    <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                    {/* Interactive 14-day / 30-day consistency heatmap */}
+                    <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <span className="text-[11px] text-[var(--text-muted)] shrink-0">
-                        Last 14 days
+                        Last {habit.recent_days.length} days
                       </span>
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <div
+                        className={`grid gap-1 ${
+                          habit.recent_days.length > 14
+                            ? "grid-cols-10 sm:grid-cols-15"
+                            : "grid-cols-7 sm:grid-cols-14"
+                        }`}
+                      >
                         {habit.recent_days.map((day) => (
                           <button
                             key={day.log_date}
@@ -534,7 +572,7 @@ export default function HabitsPage() {
                             disabled={habit.is_archived}
                             onClick={() => handleToggleDate(habit.id, day.log_date)}
                             title={`${day.log_date}: ${day.completed ? "Completed" : "Not completed"} (click to toggle)`}
-                            className={`w-5 h-5 rounded border transition-colors cursor-pointer disabled:cursor-default ${
+                            className={`w-4.5 h-4.5 rounded-[4px] border transition-colors cursor-pointer disabled:cursor-default ${
                               day.completed
                                 ? palette.cell
                                 : "bg-[var(--bg-canvas)] border-[var(--border-subtle)] hover:border-[var(--accent-primary)]"

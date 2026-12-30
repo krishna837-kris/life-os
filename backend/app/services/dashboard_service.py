@@ -13,8 +13,10 @@ from app.services.daily_service import (
 )
 from app.services.goal_service import get_goal_metrics, list_goals
 from app.services.habit_service import get_habit_metrics, list_habits
+from app.services.health_service import get_health_metrics
 from app.services.inbox_service import get_inbox_metrics, list_inbox_items
 from app.services.journal_service import get_journal_metrics, list_journal_entries
+from app.services.review_service import get_review_metrics
 from app.services.settings_service import get_or_create_settings
 from app.services.task_service import get_task_metrics, list_upcoming_tasks
 
@@ -38,6 +40,8 @@ def get_dashboard_overview(
     active_goals = [g for g in all_goals if g.status != "completed"][:4]
     journal_metrics = get_journal_metrics(db, today)
     recent_journal_entries = list_journal_entries(db, include_archived=False, limit=4)
+    health_metrics = get_health_metrics(db, today)
+    review_metrics = get_review_metrics(db)
 
     modules = [
         ModuleCardSummary(
@@ -80,6 +84,22 @@ def get_dashboard_overview(
             status="active",
             count_label=f"{journal_metrics.total_entries} entries",
         ),
+        ModuleCardSummary(
+            id="health",
+            name="Health & Fitness",
+            description="Workouts, sleep duration, steps, hydration, and daily biometrics.",
+            route="/health",
+            status="active",
+            count_label=f"{health_metrics.workouts_this_week} workouts/wk",
+        ),
+        ModuleCardSummary(
+            id="reviews",
+            name="Reviews",
+            description="Weekly and monthly retrospectives rolling up metrics from every module.",
+            route="/reviews",
+            status="active",
+            count_label=f"{review_metrics.completed_reviews} completed",
+        ),
     ]
 
     return DashboardOverview(
@@ -96,5 +116,7 @@ def get_dashboard_overview(
         active_goals=active_goals,
         journal_metrics=journal_metrics,
         recent_journal_entries=recent_journal_entries,
+        health_metrics=health_metrics,
+        review_metrics=review_metrics,
         modules=modules,
     )
